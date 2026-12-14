@@ -2,12 +2,15 @@
 
 namespace App\Modules\Proxy\Model;
 
+use App\Access\Isolation;
 use App\Models\BaseModel;
+use App\Models\Concerns\ScopesToLibraryOwner;
 use App\Models\User;
 use App\Modules\Crawler\Model\Crawler;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Spatie\QueryBuilder\AllowedFilter;
 use Spatie\QueryBuilder\QueryBuilder;
@@ -26,6 +29,7 @@ use Spatie\QueryBuilder\QueryBuilder;
 class Proxy extends BaseModel
 {
     use HasFactory;
+    use ScopesToLibraryOwner;
 
     public const TYPES = ['http', 'brightdata', 'oxylabs'];
 
@@ -33,9 +37,33 @@ class Proxy extends BaseModel
 
     protected $visible = ['id', 'name', 'description', 'hostname', 'port', 'username', 'type', 'password'];
 
+    /**
+     * The password goes only to callers that bypass isolation: the runners, which
+     * log in as service accounts and need it to open the connection. A researcher
+     * never needs it back -- the GUI only writes it -- and returning it gave every
+     * login every proxy's credentials (umatter/primemover_api#96). Nothing changes
+     * while isolation is off.
+     */
+    public function toArray(): array
+    {
+        $array = parent::toArray();
+
+        if ( ! Isolation::bypasses()) {
+            unset($array['password']);
+        }
+
+        return $array;
+    }
+
     public function crawler(): HasOne
     {
         return $this->hasOne(Crawler::class);
+    }
+
+    /** Every crawler using this item; crawler -> item is not unique. */
+    public function crawlers(): HasMany
+    {
+        return $this->hasMany(Crawler::class);
     }
 
     public function user(): BelongsTo
