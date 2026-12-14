@@ -28,7 +28,7 @@ class Configuration extends BaseModel
 
     protected $guarded = [];
 
-    protected $visible = ['id', 'name', 'description', 'params', 'preferences', 'crawlers_count'];
+    protected $visible = ['id', 'name', 'description', 'active', 'params', 'preferences', 'crawlers_count'];
 
     public function crawler(): HasOne
     {
